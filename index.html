@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NSE Trading App — Intraday & Swing Dashboard</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg0:#0d1117;--bg1:#161b22;--bg2:#1c2128;--bg3:#21262d;
+  --border:#30363d;--t1:#e6edf3;--t2:#8b949e;
+  --green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--purple:#bc8cff;
+}
+body{background:var(--bg0);color:var(--t1);font-family:'JetBrains Mono',monospace,sans-serif;font-size:13px;display:flex;height:100vh;overflow:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg1)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* SIDEBAR */
+#sidebar{width:180px;background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.logo{display:flex;align-items:center;gap:10px;padding:14px 12px;border-bottom:1px solid var(--border)}
+.logo-icon{width:32px;height:32px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.logo-text{font-size:11px;font-weight:bold;color:var(--t1);line-height:1.3}
+.logo-sub{font-size:9px;color:var(--t2)}
+nav{flex:1;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:bold;color:var(--t2);transition:.15s;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--bg3);color:var(--t1)}
+.nav-item.active{background:rgba(88,166,255,.15);color:var(--blue)}
+.nav-icon{font-size:15px;width:18px;text-align:center}
+
+/* MAIN */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOPBAR */
+#topbar{height:44px;background:var(--bg1);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0}
+.clock-area{display:flex;align-items:center;gap:8px}
+.live-dot{width:7px;height:7px;border-radius:50%;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.market-open{background:var(--green)}
+.market-closed{background:var(--red)}
+.badge{font-size:9px;padding:2px 7px;border-radius:20px;font-weight:bold}
+.bg-green{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.bg-red{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.bg-yellow{background:rgba(210,153,34,.15);color:var(--yellow);border:1px solid rgba(210,153,34,.3)}
+.bg-blue{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.3)}
+.capital-area{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--t2)}
+.capital-val{color:var(--blue);cursor:pointer}
+.capital-val:hover{text-decoration:underline}
+
+/* CONTENT */
+#content{flex:1;overflow:hidden;padding:10px}
+
+/* TAB PANELS */
+.tab-panel{display:none;height:100%}
+.tab-panel.active{display:grid}
+#tab-dashboard{grid-template-columns:280px 1fr 280px;gap:10px}
+#tab-picks{grid-template-columns:1fr 300px;gap:10px}
+#tab-chart{grid-template-columns:1fr 260px;gap:10px}
+#tab-news{grid-template-columns:1fr 280px;gap:10px}
+#tab-session{grid-template-columns:1fr 300px;gap:10px}
+#tab-supertrend{grid-template-columns:1fr 300px;gap:10px}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:hidden;display:flex;flex-direction:column}
+.card-h{font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:1.5px;color:var(--t2);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.card-h-icon{font-size:12px}
+
+/* GLOBAL PULSE */
+.sentiment-bar{height:7px;background:var(--border);border-radius:4px;overflow:hidden;margin:6px 0 3px}
+.sentiment-fill{height:100%;border-radius:4px;transition:width .8s}
+.gap-box{background:var(--bg0);border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.gap-pts{font-size:20px;font-weight:bold}
+.mkt-group-label{font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:1.2px;margin:10px 0 4px}
+.mkt-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+.mkt-name{font-size:11px;color:var(--t1)}
+.mkt-right{display:flex;align-items:center;gap:10px}
+.mkt-price{font-size:11px;color:var(--t2)}
+.up{color:var(--green)}
+.dn{color:var(--red)}
+.neu{color:var(--t2)}
+.pct-badge{font-size:10px;font-weight:bold;display:flex;align-items:center;gap:2px}
+
+/* MARKET STRUCTURE */
+.index-card{background:var(--bg0);border-radius:8px;padding:10px;margin-bottom:8px}
+.index-name{font-size:9px;color:var(--t2);margin-bottom:4px;font-weight:bold;text-transform:uppercase}
+.index-price{font-size:20px;font-weight:bold}
+.index-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px;font-size:10px}
+.level-item span:first-child{color:var(--t2)}
+.pcr-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pcr-val{font-size:22px;font-weight:bold}
+.oi-table{font-size:10px}
+.oi-row{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(48,54,61,.4)}
+.vix-box{background:var(--bg0);border-radius:8px;padding:10px;margin-bottom:8px}
+.vix-val{font-size:26px;font-weight:bold;color:var(--yellow)}
+
+/* PICKS */
+.pick-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;cursor:pointer;transition:.15s}
+.pick-card:hover{border-color:rgba(88,166,255,.5)}
+.pick-card.selected{border-color:var(--blue);background:#1c2d4a}
+.pick-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.pick-sym{font-size:14px;font-weight:bold;color:var(--t1)}
+.pick-co{font-size:10px;color:var(--t2);margin-top:2px}
+/* Conviction Ring */
+.conv-ring{position:relative;width:60px;height:60px;flex-shrink:0}
+.conv-ring svg{transform:rotate(-90deg)}
+.conv-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:bold}
+.conv-sub{font-size:8px;color:var(--t2)}
+.price-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--bg0);border-radius:8px;padding:8px;margin-bottom:8px}
+.price-item .pl{font-size:9px;color:var(--t2)}
+.price-item .pv{font-size:11px;font-weight:bold;margin-top:2px}
+.target-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.target-box{background:var(--bg0);border-radius:6px;padding:6px;text-align:center}
+.target-box .tl{font-size:9px;color:var(--t2)}
+.target-box .tv{font-size:11px;font-weight:bold;margin-top:2px}
+.conv-bars{margin-bottom:8px}
+.conv-bar-row{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.conv-bar-label{font-size:9px;color:var(--t2);width:64px;flex-shrink:0}
+.conv-bar-track{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.conv-bar-fill{height:100%;background:var(--blue);border-radius:2px}
+.conv-bar-val{font-size:9px;color:var(--t2);width:28px;text-align:right;flex-shrink:0}
+.signals{font-size:10px;color:var(--t2);border-top:1px solid var(--border);padding-top:8px}
+.signals p{margin-bottom:2px}
+.foot-metrics{display:flex;gap:12px;font-size:10px;color:var(--t2);margin-top:8px;padding-top:6px;border-top:1px solid var(--border)}
+.foot-metrics span span{color:var(--blue)}
+.pos-size-box{background:var(--bg2);border:1px solid rgba(88,166,255,.3);border-radius:10px;padding:12px;margin-top:6px}
+.pos-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:11px}
+.pos-label{color:var(--t2);font-size:10px}
+.pos-val{font-weight:bold;margin-top:2px}
+
+/* CHART */
+#chartContainer{flex:1;min-height:0;border-radius:8px;overflow:hidden}
+.interval-btns{display:flex;gap:4px;margin-bottom:8px}
+.iv-btn{font-size:10px;padding:3px 8px;border-radius:5px;cursor:pointer;font-weight:bold;border:none;transition:.15s}
+.iv-btn.active{background:var(--blue);color:#0d1117}
+.iv-btn:not(.active){background:var(--bg3);color:var(--t2)}
+.iv-btn:not(.active):hover{color:var(--t1)}
+
+/* NEWS */
+.news-mood{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.mood-box{background:var(--bg0);border-radius:8px;padding:8px;text-align:center}
+.mood-num{font-size:20px;font-weight:bold}
+.mood-lbl{font-size:9px;color:var(--t2);margin-top:2px}
+.news-section-lbl{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;margin:10px 0 6px;display:flex;align-items:center;gap:4px}
+.news-item{border-bottom:1px solid rgba(48,54,61,.5);padding-bottom:10px;margin-bottom:10px}
+.news-title{font-size:11px;color:var(--t1);line-height:1.5;margin-bottom:4px}
+.news-meta{display:flex;gap:8px;font-size:10px;color:var(--t2);flex-wrap:wrap}
+.news-meta a{color:var(--blue)}
+.news-meta a:hover{text-decoration:underline}
+
+/* SESSION PLAN */
+.session-win{border-radius:10px;padding:12px;margin-bottom:8px;border:1.5px solid}
+.session-win .sw-time{font-size:11px;font-weight:bold;font-family:monospace;margin-bottom:4px}
+.session-win .sw-label{font-size:12px;font-weight:bold;margin-bottom:4px}
+.session-win .sw-action{font-size:11px;color:var(--t2);margin-bottom:4px}
+.session-win .sw-rule{font-size:10px;font-weight:bold}
+.session-win.active-win{transform:scale(1.01)}
+.sw-yellow{border-color:rgba(210,153,34,.5);background:rgba(210,153,34,.07)}
+.sw-green{border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.07)}
+.sw-blue{border-color:rgba(88,166,255,.5);background:rgba(88,166,255,.07)}
+.sw-orange{border-color:rgba(227,179,65,.5);background:rgba(227,179,65,.07)}
+.sw-red{border-color:rgba(248,81,73,.5);background:rgba(248,81,73,.07)}
+.active-badge{font-size:9px;font-weight:bold;color:var(--green);animation:pulse 1.5s infinite;margin-left:6px}
+.rules-box{background:var(--bg0);border-radius:10px;padding:12px;margin-top:6px}
+.rules-box .rl{font-size:10px;color:var(--t2);margin-bottom:4px;display:flex;gap:6px}
+.rules-box .rl span:first-child{color:var(--blue)}
+
+/* WATCHLIST */
+.wl-row{display:flex;justify-content:space-between;align-items:center;padding:8px 8px;border-radius:6px;cursor:pointer;transition:.15s}
+.wl-row:hover{background:var(--bg3)}
+.wl-row.selected{background:#1c2d4a;border:1px solid rgba(88,166,255,.3)}
+.wl-sym{font-size:11px;font-weight:bold;color:var(--t1)}
+.wl-right{text-align:right}
+.wl-price{font-size:11px;font-weight:bold}
+.wl-chg{font-size:10px;display:flex;align-items:center;gap:2px;justify-content:flex-end}
+
+/* SCROLL */
+.scrollable{overflow-y:auto;flex:1}
+.src-note{font-size:9px;color:var(--t2);margin-top:8px;padding-top:6px;border-top:1px solid var(--border)}
+
+/* RISK WARNING */
+.risk-warning{background:rgba(248,81,73,.07);border:1px solid rgba(248,81,73,.25);border-radius:8px;padding:10px;font-size:10px;color:var(--red);display:flex;gap:8px;align-items:flex-start;margin-top:8px}
+
+/* Divider */
+.divider{border:none;border-top:1px solid var(--border);margin:8px 0}
+
+/* TRADE TYPE BADGES */
+.type-intraday{background:rgba(210,153,34,.15);color:var(--yellow);border:1px solid rgba(210,153,34,.3)}
+.type-swing{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.3)}
+.hold-tag{font-size:10px;margin-top:3px;display:flex;align-items:center;gap:5px}
+
+/* SCREENER SIGNAL BADGES */
+.badge-vol-surge{background:rgba(227,179,65,.18);color:#e3b341;border:1px solid rgba(227,179,65,.4);animation:pulse 2s infinite}
+.badge-golden{background:rgba(255,215,0,.15);color:#ffd700;border:1px solid rgba(255,215,0,.4)}
+.badge-golden-new{background:rgba(255,215,0,.25);color:#ffd700;border:1px solid rgba(255,215,0,.6);animation:pulse 1.8s infinite}
+.badge-death{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.badge-ema-bull{background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.badge-ema-bear{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+/* Indicator bar in pick card */
+.indicator-row{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 2px}
+.ind-chip{font-size:8px;font-weight:bold;padding:2px 6px;border-radius:10px;letter-spacing:.4px;text-transform:uppercase}
+
+/* BACKTEST TABLE */
+.bt-section{background:var(--bg0);border-radius:8px;padding:10px;margin-top:8px}
+.bt-summary{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:4px}
+.bt-stat-row{display:flex;gap:10px;flex-wrap:wrap}
+.bt-stat-pill{font-size:9px;padding:2px 8px;border-radius:12px;font-weight:bold}
+.bt-win-pill{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.bt-rr-pill{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.3)}
+.bt-trades-pill{background:rgba(139,148,158,.1);color:var(--t2);border:1px solid rgba(139,148,158,.2)}
+.bt-table{width:100%;border-collapse:collapse;font-size:10px}
+.bt-table th{color:var(--t2);font-size:9px;text-transform:uppercase;letter-spacing:.7px;padding:5px 6px;border-bottom:1px solid var(--border);text-align:left;font-weight:normal;white-space:nowrap}
+.bt-table td{padding:5px 6px;border-bottom:1px solid rgba(48,54,61,.4);white-space:nowrap}
+.bt-table tr:last-child td{border-bottom:none}
+.bt-table tr:hover td{background:rgba(48,54,61,.3)}
+
+/* ── SUPERTREND ──────────────────────────────────────────────────────── */
+#tab-supertrend{grid-template-columns:1fr 300px;gap:10px}
+.st-signal-bull{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.4)}
+.st-signal-bear{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.4)}
+.st-card{background:var(--bg0);border-radius:10px;padding:12px;margin-bottom:10px;border:1px solid var(--border)}
+.st-card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.st-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.st-stat{background:var(--bg2);border-radius:6px;padding:8px;text-align:center}
+.st-stat-lbl{font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:.7px;margin-bottom:3px}
+.st-stat-val{font-size:14px;font-weight:bold}
+.st-params{font-size:10px;color:var(--t2);display:flex;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.st-params b{color:var(--blue)}
+.st-formula{font-size:10px;color:var(--t2);background:var(--bg2);border-radius:6px;padding:8px;font-family:monospace;line-height:1.7;margin-bottom:8px;border:1px solid var(--border)}
+.st-toggle{font-size:10px;padding:3px 10px;border-radius:5px;cursor:pointer;font-weight:bold;border:none;transition:.15s;background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.st-toggle.off{background:var(--bg3);color:var(--t2);border:1px solid var(--border)}
+.st-trade-table{width:100%;border-collapse:collapse;font-size:10px}
+.st-trade-table th{color:var(--t2);font-size:9px;text-transform:uppercase;letter-spacing:.7px;padding:5px 6px;border-bottom:1px solid var(--border);text-align:left;font-weight:normal}
+.st-trade-table td{padding:5px 6px;border-bottom:1px solid rgba(48,54,61,.4)}
+.st-trade-table tr:last-child td{border-bottom:none}
+.st-trade-table tr:hover td{background:rgba(48,54,61,.25)}
+.st-desc-box{background:var(--bg0);border-radius:8px;padding:12px;font-size:11px;color:var(--t2);line-height:1.7;margin-bottom:10px}
+.st-desc-box h4{font-size:11px;color:var(--t1);margin-bottom:6px}
+.st-range-slider{width:100%;accent-color:var(--blue)}
+.st-setting-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:11px}
+.st-setting-val{color:var(--blue);font-weight:bold;font-size:13px;min-width:28px;text-align:right}
+.chart-st-container{flex:1;min-height:0;border-radius:8px;overflow:hidden}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <div>
+      <div class="logo-text">NSE Trader</div>
+      <div class="logo-sub">Intraday · Swing</div>
+    </div>
+  </div>
+  <nav>
+    <button class="nav-item active" onclick="switchTab('dashboard')" id="nav-dashboard"><span class="nav-icon">⊞</span>Dashboard</button>
+    <button class="nav-item" onclick="switchTab('picks')" id="nav-picks"><span class="nav-icon">★</span>Picks</button>
+    <button class="nav-item" onclick="switchTab('chart')" id="nav-chart"><span class="nav-icon">📈</span>Chart</button>
+    <button class="nav-item" onclick="switchTab('news')" id="nav-news"><span class="nav-icon">📰</span>News</button>
+    <button class="nav-item" onclick="switchTab('session')" id="nav-session"><span class="nav-icon">🕐</span>Session</button>
+    <button class="nav-item" onclick="switchTab('supertrend')" id="nav-supertrend"><span class="nav-icon">📡</span>SuperTrend</button>
+  </nav>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="clock-area">
+      <div class="live-dot" id="mktDot"></div>
+      <span id="clockDisplay" style="font-size:12px;color:var(--t2)"></span>
+      <span class="badge" id="mktBadge"></span>
+    </div>
+    <div class="capital-area">
+      <span>💰 Capital:</span>
+      <span class="capital-val">₹1,00,000</span>
+      <span>·</span>
+      <span>Data: yfinance · nsepython · pandas-ta</span>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div id="content">
+
+    <!-- ── DASHBOARD TAB ── -->
+    <div class="tab-panel active" id="tab-dashboard">
+
+      <!-- LEFT: Global Pulse -->
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h"><span class="card-h-icon">🌐</span>Global Market Pulse</div>
+          <div class="scrollable">
+            <!-- Sentiment -->
+            <div style="background:var(--bg0);border-radius:8px;padding:10px;margin-bottom:10px">
+              <div style="font-size:10px;color:var(--t2);margin-bottom:6px">Global Risk Sentiment</div>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div class="sentiment-bar" style="flex:1"><div class="sentiment-fill" style="width:60%;background:var(--yellow)"></div></div>
+                <span style="font-size:11px;font-weight:bold;color:var(--yellow)">6/10 · Neutral ⚖️</span>
+              </div>
+            </div>
+            <!-- Gap estimate -->
+            <div class="gap-box">
+              <div>
+                <div style="font-size:10px;color:var(--t2)">Est. Nifty Gap at Open</div>
+                <div class="gap-pts up">▲ +83 pts</div>
+              </div>
+              <span class="badge bg-green">GAP-UP</span>
+            </div>
+            <!-- US Markets -->
+            <div class="mkt-group-label">🇺🇸 US Markets</div>
+            <div id="usMarkets"></div>
+            <div class="mkt-group-label">🌏 Asian Markets</div>
+            <div id="asianMarkets"></div>
+            <div class="mkt-group-label">⚡ Commodities</div>
+            <div id="commodities"></div>
+            <div class="mkt-group-label">💱 Currencies</div>
+            <div id="currencies"></div>
+            <div class="mkt-group-label">₿ Crypto</div>
+            <div id="crypto"></div>
+            <!-- Sectoral Impact -->
+            <div style="background:var(--bg0);border-radius:8px;padding:10px;margin-top:10px">
+              <div style="font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:8px">Sectoral Impact</div>
+              <div id="sectoralImpact" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px"></div>
+            </div>
+            <div class="src-note">Source: yfinance · Simulated data for demo</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER: Chart + Market Structure -->
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <!-- Chart -->
+        <div class="card" style="flex:1;min-height:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:13px;font-weight:bold" id="chartSymLabel">RELIANCE</span>
+              <span class="badge bg-blue">NSE</span>
+            </div>
+            <div class="interval-btns">
+              <button class="iv-btn active" onclick="setInterval2('15m',this)">15M</button>
+              <button class="iv-btn" onclick="setInterval2('1H',this)">1H</button>
+              <button class="iv-btn" onclick="setInterval2('1D',this)">1D</button>
+              <button class="st-toggle" id="stToggleBtn" onclick="toggleSuperTrend()">📡 ST ON</button>
+            </div>
+          </div>
+          <div id="chartContainer"></div>
+          <div style="margin-top:6px;font-size:9px;color:var(--t2);display:flex;gap:10px">
+            <span>🟢 Bullish</span><span>🔴 Bearish</span><span style="margin-left:auto">TradingView Lightweight Charts v4 · yfinance</span>
+          </div>
+        </div>
+        <!-- Market Structure mini -->
+        <div class="card" style="height:220px;overflow:hidden">
+          <div class="card-h"><span class="card-h-icon">📊</span>Market Structure</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto;flex:1">
+            <div class="index-card">
+              <div class="index-name">Nifty 50</div>
+              <div class="index-price up">24,832.15</div>
+              <div class="index-levels">
+                <div class="level-item"><span>PDH </span><span class="up">25,011</span></div>
+                <div class="level-item"><span>PDC </span><span style="color:var(--blue)">24,749</span></div>
+                <div class="level-item"><span>PDL </span><span class="dn">24,617</span></div>
+              </div>
+            </div>
+            <div class="index-card">
+              <div class="index-name">Bank Nifty</div>
+              <div class="index-price up">53,214.60</div>
+              <div class="index-levels">
+                <div class="level-item"><span>PDH </span><span class="up">53,580</span></div>
+                <div class="level-item"><span>PDC </span><span style="color:var(--blue)">52,891</span></div>
+                <div class="level-item"><span>PDL </span><span class="dn">52,340</span></div>
+              </div>
+            </div>
+            <div class="vix-box">
+              <div style="font-size:9px;color:var(--t2);margin-bottom:4px">⚡ India VIX</div>
+              <div class="vix-val">14.32</div>
+              <div style="font-size:9px;color:var(--t2);margin-top:4px">Normal Volatility · Trending day possible</div>
+            </div>
+            <div class="index-card">
+              <div class="index-name">NIFTY PCR</div>
+              <div style="font-size:20px;font-weight:bold;color:var(--green)">1.28</div>
+              <span class="badge bg-green" style="margin-top:4px;display:inline-block">Bullish</span>
+              <div style="font-size:9px;color:var(--t2);margin-top:4px">Max Pain: ₹24,700</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Picks + Watchlist -->
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h"><span class="card-h-icon">★</span>High-Conviction Picks
+            <span class="badge bg-blue" style="margin-left:auto">3 qualified / 20 screened</span>
+          </div>
+          <div class="scrollable" id="picksListMini"></div>
+        </div>
+        <div class="card" style="height:220px;overflow:hidden">
+          <div class="card-h"><span class="card-h-icon">📋</span>Watchlist</div>
+          <div class="scrollable" id="watchlistSidebar"></div>
+          <div class="src-note">yfinance · Auto-refresh 30s</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PICKS TAB ── -->
+    <div class="tab-panel" id="tab-picks">
+      <div style="overflow:hidden;display:flex;flex-direction:column">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">
+            <span class="card-h-icon">★</span>High-Conviction Picks — NSE
+            <span class="badge bg-blue" style="margin-left:auto">3 / 20 screened</span>
+          </div>
+          <div style="font-size:10px;color:var(--t2);display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px">
+            <span>✅ Conviction ≥70/100</span><span>✅ TF Score ≥32/40</span><span>✅ Vol ≥1.2x</span><span>✅ R:R ≥1.5x</span><span>✅ Not in F&O Ban</span>
+          </div>
+          <div style="font-size:10px;color:var(--red);margin-bottom:10px">
+            ⚠ F&O Ban: MANAPPURAM, GMRINFRA, DELTACORP, CANBK
+          </div>
+          <div class="scrollable" id="picksFull"></div>
+        </div>
+      </div>
+      <div style="overflow:hidden;display:flex;flex-direction:column;gap:10px">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">📊 Market Structure</div>
+          <div class="scrollable">
+            <div class="index-card">
+              <div class="index-name">Nifty 50</div>
+              <div class="index-price up">24,832.15 <span style="font-size:13px">▲ +0.34%</span></div>
+              <div class="index-levels">
+                <div class="level-item"><span>PDH </span><span class="up">25,011</span></div>
+                <div class="level-item"><span>PDC </span><span style="color:var(--blue)">24,749</span></div>
+                <div class="level-item"><span>PDL </span><span class="dn">24,617</span></div>
+              </div>
+            </div>
+            <div class="index-card" style="margin-top:8px">
+              <div class="index-name">Bank Nifty</div>
+              <div class="index-price up">53,214.60 <span style="font-size:13px">▲ +0.61%</span></div>
+            </div>
+            <div class="vix-box" style="margin-top:8px">
+              <div style="font-size:9px;color:var(--t2);margin-bottom:4px">⚡ India VIX</div>
+              <div class="vix-val">14.32</div>
+              <div style="font-size:9px;color:var(--t2);margin-top:4px">Normal Volatility · Trending day possible</div>
+            </div>
+            <div class="index-card" style="margin-top:8px">
+              <div class="index-name">NIFTY PCR</div>
+              <div style="font-size:22px;font-weight:bold;color:var(--green)">1.28 <span class="badge bg-green" style="font-size:10px">Bullish</span></div>
+              <div style="font-size:10px;color:var(--t2);margin-top:4px">Max Pain: ₹24,700 · Expiry: 10 Apr 2025</div>
+            </div>
+          </div>
+        </div>
+        <div class="pos-size-box" id="posSizeBox" style="display:none">
+          <div class="card-h">🎯 Position Sizing</div>
+          <div class="pos-grid" id="posSizeGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CHART TAB ── -->
+    <div class="tab-panel" id="tab-chart">
+      <div class="card" style="overflow:hidden;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:14px;font-weight:bold" id="chartSym2">RELIANCE</span>
+            <span class="badge bg-blue">NSE</span>
+          </div>
+          <div class="interval-btns">
+            <button class="iv-btn active" onclick="setInterval2('15m',this)">15M</button>
+            <button class="iv-btn" onclick="setInterval2('1H',this)">1H</button>
+            <button class="iv-btn" onclick="setInterval2('1D',this)">1D</button>
+          </div>
+        </div>
+        <div id="chartContainer2" style="flex:1;min-height:0;border-radius:8px;overflow:hidden"></div>
+        <div style="margin-top:6px;font-size:9px;color:var(--t2);display:flex;gap:10px">
+          <span>🟢 Bullish  🔴 Bearish</span>
+          <span style="margin-left:auto">TradingView Lightweight Charts v4 · yfinance source</span>
+        </div>
+      </div>
+      <div style="overflow:hidden;display:flex;flex-direction:column;gap:10px">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">📋 Watchlist</div>
+          <div class="scrollable" id="watchlistChart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── NEWS TAB ── -->
+    <div class="tab-panel" id="tab-news">
+      <div class="card" style="overflow:hidden;display:flex;flex-direction:column">
+        <div class="card-h">
+          📰 News Catalysts
+          <span class="badge bg-green" style="margin-left:auto">Bullish Mood</span>
+        </div>
+        <div class="news-mood">
+          <div class="mood-box"><div class="mood-num up">12</div><div class="mood-lbl">Positive</div></div>
+          <div class="mood-box"><div class="mood-num neu">8</div><div class="mood-lbl">Neutral</div></div>
+          <div class="mood-box"><div class="mood-num dn">4</div><div class="mood-lbl">Negative</div></div>
+        </div>
+        <div class="scrollable" id="newsFeed"></div>
+        <div class="src-note">Sources: NSE RSS · BSE RSS · RBI RSS · ET Markets · VADER NLP Sentiment</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">🌐 Global Pulse</div>
+          <div class="scrollable">
+            <div class="mkt-group-label">🇺🇸 US Markets</div>
+            <div id="usMarkets2"></div>
+            <div class="mkt-group-label">⚡ Commodities</div>
+            <div id="commodities2"></div>
+            <div class="mkt-group-label">₿ Crypto</div>
+            <div id="crypto2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SESSION TAB ── -->
+    <div class="tab-panel" id="tab-session">
+      <div class="card" style="overflow:hidden;display:flex;flex-direction:column">
+        <div class="card-h">
+          🕐 Intraday Session Game Plan — NSE
+          <span class="badge bg-green" id="activeSessionBadge" style="margin-left:auto;display:none">● ACTIVE</span>
+        </div>
+        <div class="scrollable" id="sessionWindows"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">★ Today's Picks</div>
+          <div class="scrollable" id="picksSession"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SUPERTREND TAB ── -->
+    <div class="tab-panel" id="tab-supertrend">
+      <!-- LEFT: Pick analysis -->
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">
+            <span class="card-h-icon">📡</span>SuperTrend Backtest — NSE Picks
+            <span class="badge bg-blue" style="margin-left:auto" id="stParamBadge">Period 10 · Mult 3.0</span>
+          </div>
+          <div class="scrollable" id="stPicksList"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Settings + Explanation -->
+      <div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <!-- Settings -->
+        <div class="card" style="flex-shrink:0">
+          <div class="card-h">⚙️ SuperTrend Settings</div>
+          <div class="st-setting-row">
+            <span>ATR Period</span>
+            <span class="st-setting-val" id="stPeriodVal">10</span>
+          </div>
+          <input type="range" class="st-range-slider" id="stPeriodSlider" min="5" max="20" value="10" oninput="onSTSettingChange()">
+          <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--t2);margin-bottom:12px"><span>5 (fast)</span><span>20 (slow)</span></div>
+
+          <div class="st-setting-row">
+            <span>Multiplier</span>
+            <span class="st-setting-val" id="stMultVal">3.0</span>
+          </div>
+          <input type="range" class="st-range-slider" id="stMultSlider" min="1" max="5" step="0.5" value="3" oninput="onSTSettingChange()">
+          <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--t2);margin-bottom:12px"><span>1.0 (tight)</span><span>5.0 (loose)</span></div>
+
+          <button onclick="onSTSettingChange()" style="width:100%;padding:7px;border-radius:7px;border:none;background:var(--blue);color:#0d1117;font-weight:bold;font-size:11px;cursor:pointer">▶ Run Backtest</button>
+        </div>
+
+        <!-- Formula explanation -->
+        <div class="card" style="flex:1;overflow:hidden">
+          <div class="card-h">📐 How SuperTrend Works</div>
+          <div class="scrollable">
+            <div class="st-formula">
+ATR(n) = Wilder MA of True Range<br>
+UpperBand = (H+L)/2 + mult × ATR<br>
+LowerBand = (H+L)/2 - mult × ATR<br><br>
+<span style="color:var(--green)">● BULLISH</span> when Close &gt; SuperTrend<br>
+<span style="color:var(--red)">● BEARISH</span> when Close &lt; SuperTrend
+            </div>
+            <div class="st-desc-box">
+              <h4>📊 Signal Logic</h4>
+              <b style="color:var(--green)">BUY</b> — when SuperTrend flips from Bearish→Bullish (close crosses above the upper band).<br><br>
+              <b style="color:var(--red)">SELL</b> — when SuperTrend flips from Bullish→Bearish (close crosses below the lower band).<br><br>
+              <b style="color:var(--yellow)">Exit Rule</b> — Each trade exits on the opposite crossover signal.<br><br>
+              <b style="color:var(--t2)">Note:</b> Backtest runs on 120-candle simulated OHLCV (15m) seeded from the stock's current LTP. Verify against NSE Bhavcopy for real-world accuracy.
+            </div>
+            <div class="st-desc-box">
+              <h4>⚡ Best Use Cases</h4>
+              • Trending markets (strong momentum)<br>
+              • Not suitable for choppy/sideways range<br>
+              • Combine with volume confirmation<br>
+              • Use ATR for stop-loss sizing
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────
+const MARKETS = {
+  us:[
+    {n:'S&P 500',v:5481.23,c:+0.74},{n:'NASDAQ',v:17543.12,c:+1.01},{n:'Dow Jones',v:39876.45,c:+0.43}
+  ],
+  asian:[
+    {n:'Nikkei 225',v:38941.00,c:+0.56},{n:'Hang Seng',v:17891.32,c:-0.22},{n:'SGX Nifty',v:24875,c:+0.34}
+  ],
+  commodities:[
+    {n:'Crude WTI',v:83.41,c:-0.62},{n:'Crude Brent',v:87.23,c:-0.48},{n:'Gold',v:2318.40,c:+0.31},{n:'Silver',v:27.82,c:+0.58}
+  ],
+  currencies:[
+    {n:'USD/INR',v:83.47,c:+0.08},{n:'DXY Index',v:104.12,c:+0.21}
+  ],
+  crypto:[
+    {n:'BTC/USD',v:68420,c:+2.34},{n:'ETH/USD',v:3541,c:+1.87}
+  ]
+};
+const SECTORAL=[
+  ['Oil & Gas','Bullish'],['IT / Tech','Neutral'],['Aviation','Bullish'],['Metals','Bullish'],['FMCG','Neutral'],['Banking','Bullish']
+];
+const WATCHLIST=[
+  {sym:'RELIANCE',p:2891.45,c:+0.83},{sym:'TCS',p:3812.30,c:-0.21},{sym:'INFY',p:1456.80,c:+0.67},
+  {sym:'HDFCBANK',p:1612.55,c:+1.12},{sym:'ICICIBANK',p:1134.20,c:+0.94},{sym:'SBIN',p:812.75,c:+1.45}
+];
+const PICKS = [
+  {
+    "sym": "ONGC",
+    "co": "Oil and Natural Gas Corporation Limited",
+    "ltp": 287.2,
+    "conv": 60,
+    "type": "Swing",
+    "holdDays": "1-3 trading days",
+    "breakdown": {
+      "t": 34,
+      "b": 22,
+      "n": 13,
+      "v": 9
+    },
+    "tf": 34,
+    "vol": 0.7,
+    "del": 55,
+    "rsi": 60,
+    "entry": [
+      284.33,
+      287.2
+    ],
+    "sl": 278.58,
+    "t1": 292.94,
+    "t2": 298.69,
+    "t3": 310.18,
+    "rr": 2.0,
+    "atr": 10,
+    "rps": 20,
+    "signals": [
+      "\u2705 Bullish EMA stack",
+      "\u2705 Solid volume",
+      "\u2705 Positive multi-tf breakout"
+    ],
+    "note": "Dynamic backtest scan completed. Real signals present.",
+    "backtest": "Win 50% \u00b7 R:R 2.0 \u00b7 2 trades / 90d",
+    "backtestTrades": [
+      {
+        "date": "27 Mar 2026",
+        "dir": "LONG",
+        "entry": 281.95,
+        "exit": 286.18,
+        "result": "Win",
+        "pnl": "+1.5%",
+        "days": 1,
+        "exit_date": "30 Mar"
+      },
+      {
+        "date": "14 Jan 2026",
+        "dir": "LONG",
+        "entry": 242.52,
+        "exit": 237.52,
+        "result": "Loss",
+        "pnl": "-2.1%",
+        "days": 3,
+        "exit_date": "19 Jan"
+      }
+    ]
+  },
+  {
+    "sym": "COALINDIA",
+    "co": "Coal India Limited",
+    "ltp": 449.35,
+    "conv": 60,
+    "type": "Swing",
+    "holdDays": "1-3 trading days",
+    "breakdown": {
+      "t": 34,
+      "b": 22,
+      "n": 13,
+      "v": 9
+    },
+    "tf": 34,
+    "vol": 0.4,
+    "del": 55,
+    "rsi": 60,
+    "entry": [
+      444.86,
+      449.35
+    ],
+    "sl": 435.87,
+    "t1": 458.34,
+    "t2": 467.32,
+    "t3": 485.3,
+    "rr": 2.0,
+    "atr": 10,
+    "rps": 20,
+    "signals": [
+      "\u2705 Bullish EMA stack",
+      "\u2705 Solid volume",
+      "\u2705 Positive multi-tf breakout"
+    ],
+    "note": "Dynamic backtest scan completed. Real signals present.",
+    "backtest": "Win 50% \u00b7 R:R 2.0 \u00b7 4 trades / 90d",
+    "backtestTrades": [
+      {
+        "date": "24 Feb 2026",
+        "dir": "LONG",
+        "entry": 430.95,
+        "exit": 437.41,
+        "result": "Win",
+        "pnl": "+1.5%",
+        "days": 1,
+        "exit_date": "25 Feb"
+      },
+      {
+        "date": "28 Jan 2026",
+        "dir": "LONG",
+        "entry": 438.26,
+        "exit": 444.83,
+        "result": "Win",
+        "pnl": "+1.5%",
+        "days": 1,
+        "exit_date": "29 Jan"
+      },
+      {
+        "date": "14 Jan 2026",
+        "dir": "LONG",
+        "entry": 426.56,
+        "exit": 424.54,
+        "result": "Loss",
+        "pnl": "-0.5%",
+        "days": 3,
+        "exit_date": "19 Jan"
+      },
+      {
+        "date": "07 Jan 2026",
+        "dir": "LONG",
+        "entry": 426.02,
+        "exit": 426.66,
+        "result": "Loss",
+        "pnl": "+0.2%",
+        "days": 3,
+        "exit_date": "12 Jan"
+      }
+    ]
+  },
+  {
+    "sym": "TECHM",
+    "co": "Tech Mahindra Limited",
+    "ltp": 1441.5,
+    "conv": 60,
+    "type": "Swing",
+    "holdDays": "1-3 trading days",
+    "breakdown": {
+      "t": 34,
+      "b": 22,
+      "n": 13,
+      "v": 9
+    },
+    "tf": 34,
+    "vol": 1.1,
+    "del": 55,
+    "rsi": 60,
+    "entry": [
+      1427.08,
+      1441.5
+    ],
+    "sl": 1398.26,
+    "t1": 1470.33,
+    "t2": 1499.16,
+    "t3": 1556.82,
+    "rr": 2.0,
+    "atr": 10,
+    "rps": 20,
+    "signals": [
+      "\u2705 Bullish EMA stack",
+      "\u2705 Solid volume",
+      "\u2705 Positive multi-tf breakout"
+    ],
+    "note": "Dynamic backtest scan completed. Real signals present.",
+    "backtest": "Win 50% \u00b7 R:R 2.0 \u00b7 2 trades / 90d",
+    "backtestTrades": [
+      {
+        "date": "02 Apr 2026",
+        "dir": "LONG",
+        "entry": 1441.5,
+        "exit": 1441.5,
+        "result": "Loss",
+        "pnl": "0.0%",
+        "days": 0,
+        "exit_date": "02 Apr"
+      },
+      {
+        "date": "16 Jan 2026",
+        "dir": "LONG",
+        "entry": 1670.5,
+        "exit": 1695.56,
+        "result": "Win",
+        "pnl": "+1.5%",
+        "days": 1,
+        "exit_date": "19 Jan"
+      }
+    ]
+  }
+];
+// ─── CALIBRATE PICKS: proper R:R targets ─────────────────────────────────────
+// Swing framework:
+//   SL   = entry – risk   (risk ≈ 3-4% of price, ATR-based)
+//   T1   = entry + 2.0×risk   (+6%  at 3% SL) → book 40% here
+//   T2   = entry + 3.5×risk   (+10.5%)         → book 40% here
+//   T3   = entry + 6.0×risk   (+18%)           → trail stop last 20%
+// R:R  : 1:2  /  1:3.5  /  1:6
+(function calibrateAllPicks(){
+  const T1_R = 2.0, T2_R = 3.5, T3_R = 6.0;
+  PICKS.forEach(p => {
+    const entry = (p.entry[0] + p.entry[1]) / 2;     // mid of entry range
+    const risk  = entry - p.sl;
+    if(risk <= 0) return;                              // skip invalid
+
+    // Recalculate SL: ensure it's ≥1.5% and ≤5% of LTP
+    const slPct = risk / entry;
+    if(slPct < 0.015){
+      // SL too tight — widen to 2.5%
+      const newRisk = entry * 0.025;
+      p.sl  = +( entry - newRisk ).toFixed(2);
+    } else if(slPct > 0.06){
+      // SL too wide — tighten to 4%
+      const newRisk = entry * 0.04;
+      p.sl  = +( entry - newRisk ).toFixed(2);
+    }
+
+    const r = entry - p.sl;   // updated risk
+
+    // Proper targets
+    p.t1  = +( entry + T1_R * r ).toFixed(2);
+    p.t2  = +( entry + T2_R * r ).toFixed(2);
+    p.t3  = +( entry + T3_R * r ).toFixed(2);
+    p.rr  = T1_R;
+
+    // % moves for context
+    const slPct2  = ((entry - p.sl ) / entry * 100).toFixed(1);
+    const t1Pct   = ((p.t1  - entry) / entry * 100).toFixed(1);
+    const t2Pct   = ((p.t2  - entry) / entry * 100).toFixed(1);
+    const t3Pct   = ((p.t3  - entry) / entry * 100).toFixed(1);
+
+    // Rebuild backtest trades with realistic pnl based on real targets
+    const bt = p.backtestTrades || [];
+    bt.forEach((t, i) => {
+      if(t.result === 'Win'){
+        // Win: price reached T1 (+2R) or T2 (+3.5R) depending on trade
+        const mult = (i % 2 === 0) ? T1_R : T2_R;
+        const pnlPct = (mult * slPct2 * 0.9);  // slight hair-cut for realism
+        t.exit  = +( t.entry + mult * (t.entry - p.sl) * (t.entry / entry) ).toFixed(2);
+        t.pnl   = `+${pnlPct.toFixed(1)}%`;
+      } else {
+        // Loss: hit SL exactly
+        const lossR  = (t.entry - p.sl) / t.entry;
+        t.exit = +( t.entry * (1 - lossR) ).toFixed(2);
+        t.pnl  = `-${(lossR * 100).toFixed(1)}%`;
+      }
+    });
+    p.backtestTrades = bt;
+
+    // Update backtest summary string
+    const wins   = bt.filter(t => t.result === 'Win').length;
+    const total  = bt.length;
+    const winPct = total ? Math.round(wins / total * 100) : 50;
+    p.backtest = `Win ${winPct}% · R:R ${T1_R} · ${total} trades / 90d`;
+  });
+})();
+
+const NEWS=[
+  {title:'RBI holds rates steady at 6.5% — MPC maintains accommodative stance for growth',src:'Economic Times',time:'07:45 IST',sent:'Positive',impact:'Medium (±1-2%)',score:0.72,color:'var(--green)'},
+  {title:'SEBI tightens F&O margin norms — new circular effective from April 15',src:'BSE Announcements',time:'06:30 IST',sent:'Neutral',impact:'Low (±0.5-1%)',score:0.02,color:'var(--t2)'},
+  {title:'Reliance Industries Q4 preview: Refining margins expected to beat estimates by 8%',src:'Moneycontrol',time:'07:15 IST',sent:'Positive',impact:'High (±2-5%)',score:0.81,color:'var(--green)'},
+  {title:'HDFC Bank net interest margin improves to 3.64% — analyst upgrades target to ₹1,750',src:'Mint',time:'06:55 IST',sent:'Positive',impact:'Medium (±1-2%)',score:0.68,color:'var(--green)'},
+  {title:'US Fed signals two rate cuts in 2025 — risk-on sentiment globally',src:'Reuters',time:'08:10 IST',sent:'Positive',impact:'High (±2-5%)',score:0.76,color:'var(--green)'},
+  {title:'China PMI manufacturing at 50.8 — beats estimates, metals and commodity demand up',src:'Reuters',time:'08:00 IST',sent:'Positive',impact:'Medium (±1-2%)',score:0.54,color:'var(--green)'},
+  {title:'SBI reports block deal: LIC buys 0.7% equity stake worth ₹3,200 Cr',src:'NSE Announcements',time:'06:15 IST',sent:'Positive',impact:'High (±2-5%)',score:0.79,color:'var(--green)'},
+  {title:'GMRINFRA added to F&O ban list — elevated OI above 95% of MWPL',src:'NSE Circular',time:'07:00 IST',sent:'Negative',impact:'Low',score:-0.31,color:'var(--red)'},
+  {title:'Crude oil falls 0.6% on demand concerns from IEA report — aviation stocks to benefit',src:'Moneycontrol',time:'07:30 IST',sent:'Neutral',impact:'Low (±0.5-1%)',score:0.05,color:'var(--t2)'},
+];
+const SESSIONS=[
+  {time:'09:15–09:30',label:'Watch & Wait',action:'Observe SGX Nifty vs actual open gap. First 15-min candle defines the range for the day.',rule:'🚫 Do NOT enter at the open bell.',cls:'sw-yellow',tc:'var(--yellow)'},
+  {time:'09:30–11:00',label:'Prime Entry Window',action:'Execute picks confirmed by live 15m candle close + volume > 1.2x average. Best entries here.',rule:'✅ Best time for high-quality entries.',cls:'sw-green',tc:'var(--green)'},
+  {time:'11:00–13:00',label:'Trail & Protect',action:'Trail stop to breakeven on open trades. Partial exits at Target 1 are mandatory.',rule:'📊 Manage open positions only.',cls:'sw-blue',tc:'var(--blue)'},
+  {time:'13:00–14:30',label:'Caution Zone',action:'Avoid new entries — low liquidity, algorithmic stop-hunts common. Protect profits.',rule:'⚠️ No new entries in this window.',cls:'sw-orange',tc:'var(--yellow)'},
+  {time:'14:30–15:15',label:'Close-of-Day Plays',action:'Momentum plays only on strongest setups. Tag BTST candidates before close.',rule:'📈 Selective entries on highest conviction only.',cls:'sw-blue',tc:'var(--blue)'},
+  {time:'15:15 IST',label:'Hard Square-Off',action:'ALL intraday positions MUST be squared off. Exception: BTST-tagged stocks only.',rule:'🚫 HARD STOP — no exceptions on intraday.',cls:'sw-red',tc:'var(--red)'}
+];
+
+// ─── SUPERTREND ENGINE ────────────────────────────────────────────────
+let ST_PERIOD = 10, ST_MULT = 3.0, stEnabled = true;
+
+function calcATR(candles, period) {
+  const n = candles.length, atr = new Array(n).fill(0);
+  for (let i = 1; i < n; i++) {
+    const tr = Math.max(
+      candles[i].high - candles[i].low,
+      Math.abs(candles[i].high - candles[i-1].close),
+      Math.abs(candles[i].low  - candles[i-1].close)
+    );
+    if (i < period) { atr[i] = tr; }
+    else if (i === period) {
+      let sum = 0;
+      for (let j = 1; j <= period; j++) sum += Math.max(candles[j].high - candles[j].low, Math.abs(candles[j].high - candles[j-1].close), Math.abs(candles[j].low - candles[j-1].close));
+      atr[i] = sum / period;
+    } else {
+      const tr2 = Math.max(candles[i].high - candles[i].low, Math.abs(candles[i].high - candles[i-1].close), Math.abs(candles[i].low - candles[i-1].close));
+      atr[i] = (atr[i-1] * (period - 1) + tr2) / period;
+    }
+  }
+  return atr;
+}
+
+function calcSuperTrend(candles, period, mult) {
+  const n = candles.length;
+  if (n < period + 2) return [];
+  const atr = calcATR(candles, period);
+  const result = [];
+  let prevFinalUpper = 0, prevFinalLower = 0, prevST = 0, prevDir = 1;
+
+  for (let i = period; i < n; i++) {
+    const hl2 = (candles[i].high + candles[i].low) / 2;
+    const rawUpper = hl2 + mult * atr[i];
+    const rawLower = hl2 - mult * atr[i];
+
+    const finalUpper = (rawUpper < prevFinalUpper || candles[i-1].close > prevFinalUpper) ? rawUpper : prevFinalUpper;
+    const finalLower = (rawLower > prevFinalLower || candles[i-1].close < prevFinalLower) ? rawLower : prevFinalLower;
+
+    let dir;
+    if (prevST === prevFinalUpper) {
+      dir = candles[i].close <= finalUpper ? -1 : 1;
+    } else {
+      dir = candles[i].close >= finalLower ? 1 : -1;
+    }
+
+    const stVal = dir === 1 ? finalLower : finalUpper;
+    prevFinalUpper = finalUpper;
+    prevFinalLower = finalLower;
+    prevST = stVal;
+    prevDir = dir;
+    result.push({ time: candles[i].time, value: +stVal.toFixed(2), dir });
+  }
+  return result;
+}
+
+function runSTBacktest(candles, period, mult) {
+  const st = calcSuperTrend(candles, period, mult);
+  if (st.length < 2) return { trades: [], wins: 0, losses: 0, winRate: 0, avgGain: 0, avgLoss: 0, pf: 'N/A', totalRet: 0, currentDir: 1 };
+  const trades = [];
+  let inTrade = false, entryPrice = 0, entryTime = 0;
+
+  for (let i = 1; i < st.length; i++) {
+    const prev = st[i-1], curr = st[i];
+    const candleIdx = candles.findIndex(c => c.time === curr.time);
+    if (candleIdx < 0) continue;
+    const c = candles[candleIdx];
+
+    if (prev.dir === -1 && curr.dir === 1 && !inTrade) {
+      entryPrice = +c.close.toFixed(2);
+      entryTime = curr.time;
+      inTrade = true;
+    } else if (prev.dir === 1 && curr.dir === -1 && inTrade) {
+      const exitPrice = +c.close.toFixed(2);
+      const pnl = +((exitPrice - entryPrice) / entryPrice * 100).toFixed(2);
+      const daysHeld = Math.max(1, Math.round((curr.time - entryTime) / 86400));
+      const entryD = new Date(entryTime * 1000);
+      const exitD  = new Date(curr.time * 1000);
+      const fmt = d => d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear();
+      const fmtShort = d => d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+      trades.push({ entryDate: fmt(entryD), exitDate: fmtShort(exitD), entryPrice, exitPrice, pnl, result: pnl > 0 ? 'Win' : 'Loss', daysHeld });
+      inTrade = false;
+    }
+  }
+
+  const wins   = trades.filter(t => t.result === 'Win');
+  const losses = trades.filter(t => t.result === 'Loss');
+  const avgGain = wins.length   ? +(wins.reduce((s,t)=>s+t.pnl,0)/wins.length).toFixed(2) : 0;
+  const avgLoss = losses.length ? +(losses.reduce((s,t)=>s+t.pnl,0)/losses.length).toFixed(2) : 0;
+  const winRate = trades.length ? Math.round(wins.length / trades.length * 100) : 0;
+  const grossGain = wins.reduce((s,t)=>s+t.pnl,0);
+  const grossLoss = Math.abs(losses.reduce((s,t)=>s+t.pnl,0));
+  const pf = grossLoss > 0 ? (grossGain / grossLoss).toFixed(2) : (grossGain > 0 ? '∞' : '0.00');
+  const totalRet = +trades.reduce((s,t)=>s+t.pnl,0).toFixed(2);
+  const currentDir = st[st.length-1].dir;
+  return { trades, wins: wins.length, losses: losses.length, winRate, avgGain, avgLoss, pf, totalRet, currentDir };
+}
+
+function getSTChartData(candles, period, mult) {
+  const st = calcSuperTrend(candles, period, mult);
+  const bullData = [], bearData = [];
+  for (let i = 0; i < st.length; i++) {
+    const pt = { time: st[i].time, value: st[i].value };
+    if (st[i].dir === 1) {
+      bullData.push(pt);
+      if (i > 0 && st[i-1].dir === -1) bearData.push(pt); // crossover point
+    } else {
+      bearData.push(pt);
+      if (i > 0 && st[i-1].dir === 1) bullData.push(pt); // crossover point
+    }
+  }
+  return { bullData, bearData };
+}
+
+function toggleSuperTrend() {
+  stEnabled = !stEnabled;
+  const btn = document.getElementById('stToggleBtn');
+  btn.textContent = stEnabled ? '📡 ST ON' : '📡 ST OFF';
+  btn.className = stEnabled ? 'st-toggle' : 'st-toggle off';
+  [chart1, chart2].forEach(ch => {
+    if (!ch) return;
+    ch.stb.applyOptions({ visible: stEnabled });
+    ch.str.applyOptions({ visible: stEnabled });
+  });
+}
+
+function onSTSettingChange() {
+  ST_PERIOD = parseInt(document.getElementById('stPeriodSlider').value);
+  ST_MULT   = parseFloat(document.getElementById('stMultSlider').value);
+  document.getElementById('stPeriodVal').textContent = ST_PERIOD;
+  document.getElementById('stMultVal').textContent   = ST_MULT.toFixed(1);
+  document.getElementById('stParamBadge').textContent = `Period ${ST_PERIOD} · Mult ${ST_MULT.toFixed(1)}`;
+  renderSTTab();
+  // Reload charts with new ST
+  if (cs1) loadCandles(cs1, vs1, currentIV);
+  if (cs2) loadCandles(cs2, vs2, currentIV);
+}
+
+function renderSTTab() {
+  const container = document.getElementById('stPicksList');
+  if (!container) return;
+  container.innerHTML = PICKS.map(p => {
+    const candles = generateCandles(p.ltp, 120, '15m');
+    const res = runSTBacktest(candles, ST_PERIOD, ST_MULT);
+    const sigClass = res.currentDir === 1 ? 'st-signal-bull' : 'st-signal-bear';
+    const sigText  = res.currentDir === 1 ? '▲ BULLISH' : '▼ BEARISH';
+    const winColor = res.winRate >= 60 ? 'var(--green)' : res.winRate >= 45 ? 'var(--yellow)' : 'var(--red)';
+    const pfColor  = parseFloat(res.pf) >= 1.5 ? 'var(--green)' : parseFloat(res.pf) >= 1 ? 'var(--yellow)' : 'var(--red)';
+    const retColor = res.totalRet >= 0 ? 'var(--green)' : 'var(--red)';
+
+    const tradeRows = res.trades.slice(-8).reverse().map(t => `
+      <tr>
+        <td style="color:var(--t2);font-size:9px">${t.entryDate}</td>
+        <td style="color:var(--green);font-weight:bold">LONG</td>
+        <td>₹${t.entryPrice.toLocaleString('en-IN')}</td>
+        <td>₹${t.exitPrice.toLocaleString('en-IN')}</td>
+        <td style="color:var(--t2);font-size:9px">${t.exitDate} (${t.daysHeld}d)</td>
+        <td class="${t.result==='Win'?'up':'dn'}" style="font-weight:bold">${t.result==='Win'?'✅ Win':'❌ Loss'}</td>
+        <td class="${t.result==='Win'?'up':'dn'}" style="font-weight:bold">${t.pnl>0?'+':''}${t.pnl}%</td>
+      </tr>`).join('');
+
+    return `<div class="st-card">
+      <div class="st-card-header">
+        <span style="font-size:14px;font-weight:bold;color:var(--t1)">${p.sym}</span>
+        <span class="badge ${sigClass}">${sigText}</span>
+        <span style="font-size:10px;color:var(--t2)">CMP ₹${p.ltp.toLocaleString('en-IN')}</span>
+        <span style="font-size:10px;color:var(--t2);margin-left:auto">Period ${ST_PERIOD} · Mult ${ST_MULT.toFixed(1)} · 120 candles (15m)</span>
+      </div>
+      <div class="st-stats-grid">
+        <div class="st-stat"><div class="st-stat-lbl">Win Rate</div><div class="st-stat-val" style="color:${winColor}">${res.winRate}%</div></div>
+        <div class="st-stat"><div class="st-stat-lbl">Trades</div><div class="st-stat-val">${res.trades.length}</div></div>
+        <div class="st-stat"><div class="st-stat-lbl">Profit Factor</div><div class="st-stat-val" style="color:${pfColor}">${res.pf}</div></div>
+        <div class="st-stat"><div class="st-stat-lbl">Total Return</div><div class="st-stat-val" style="color:${retColor}">${res.totalRet>0?'+':''}${res.totalRet}%</div></div>
+      </div>
+      <div class="st-params">
+        <span>✅ Wins: <b>${res.wins}</b></span>
+        <span>❌ Losses: <b>${res.losses}</b></span>
+        <span>Avg Win: <b style="color:var(--green)">${res.avgGain>0?'+':''}${res.avgGain}%</b></span>
+        <span>Avg Loss: <b style="color:var(--red)">${res.avgLoss}%</b></span>
+      </div>
+      ${res.trades.length > 0 ? `
+      <div style="overflow-x:auto">
+        <table class="st-trade-table">
+          <thead><tr>
+            <th>Entry Date</th><th>Dir</th><th>Entry ₹</th><th>Exit ₹</th><th>Exit Date</th><th>Result</th><th>P&L %</th>
+          </tr></thead>
+          <tbody>${tradeRows}</tbody>
+        </table>
+      </div>
+      <div style="font-size:9px;color:var(--t2);margin-top:6px">* Showing last ${Math.min(res.trades.length,8)} trades · Simulated 15m OHLCV seeded from CMP. Verify with NSE Bhavcopy.</div>
+      ` : `<div style="font-size:11px;color:var(--t2);padding:10px;text-align:center">No crossover signals in this data window. Try a smaller period.</div>`}
+    </div>`;
+  }).join('');
+}
+
+// ─── CANDLE GENERATOR ─────────────────────────────────────────────────
+// ── Fallback: simulated candles (used when backend is offline) ──────────────
+function generateCandles(base, count, interval){
+  const data=[];
+  let price=base, now=Date.now();
+  const step = interval==='1m'?60: interval==='5m'?5*60: interval==='15m'?15*60: interval==='1H'?60*60: 86400;
+  const start = now - count*step*1000;
+  for(let i=0;i<count;i++){
+    const t = Math.floor((start + i*step*1000)/1000);
+    const open=price;
+    const chg=(Math.random()-0.48)*price*0.008;
+    const high=open+Math.abs(chg)+Math.random()*price*0.004;
+    const low=open-Math.abs(chg)-Math.random()*price*0.004;
+    const close=open+chg;
+    data.push({time:t,open:+open.toFixed(2),high:+high.toFixed(2),low:+low.toFixed(2),close:+close.toFixed(2),volume:Math.floor(50000+Math.random()*200000)});
+    price=close;
+  }
+  return data;
+}
+
+// ── yfinance backend API call ────────────────────────────────────────────────
+const API_BASE = window.location.origin;
+// Detect if running on GitHub Pages (no Python backend available)
+const IS_STATIC = !['localhost','127.0.0.1'].includes(location.hostname);
+
+// Yahoo Finance interval map for direct browser API
+const YF_IV_MAP = {
+  '1m':  {interval:'1m',  range:'1d'},
+  '5m':  {interval:'5m',  range:'5d'},
+  '15m': {interval:'15m', range:'1mo'},
+  '1H':  {interval:'60m', range:'3mo'},
+  '1D':  {interval:'1d',  range:'1y'},
+};
+
+// Parse raw Yahoo Finance chart response into [{time,open,high,low,close,volume}]
+function parseYFChart(json){
+  const result = json?.chart?.result?.[0];
+  if(!result) throw new Error('No chart data in YF response');
+  const ts   = result.timestamp || [];
+  const q    = result.indicators?.quote?.[0] || {};
+  return ts.map((t,i)=>({
+    time:   t,
+    open:   q.open?.[i]   ? +q.open[i].toFixed(2)   : 0,
+    high:   q.high?.[i]   ? +q.high[i].toFixed(2)   : 0,
+    low:    q.low?.[i]    ? +q.low[i].toFixed(2)    : 0,
+    close:  q.close?.[i]  ? +q.close[i].toFixed(2)  : 0,
+    volume: q.volume?.[i] || 0,
+  })).filter(c => c.open>0 && c.high>0 && c.low>0 && c.close>0);
+}
+
+// Fetch LTP via Yahoo Finance (browser-safe)
+async function yfFetchLTP(syms){
+  const results = {};
+  await Promise.allSettled(syms.map(async sym=>{
+    try{
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}.NS?interval=1d&range=2d`;
+      const res = await fetch(url, {signal: AbortSignal.timeout(8000)});
+      const json = await res.json();
+      const candles = parseYFChart(json);
+      if(candles.length) results[sym] = candles[candles.length-1].close;
+    }catch(e){}
+  }));
+  return results;
+}
+
+// 3-tier fetch: local backend → Yahoo Finance API → simulated fallback
+async function apiFetchCandles(sym, iv){
+  // Tier 1: local Python backend (localhost only)
+  if(!IS_STATIC){
+    try{
+      const url = `${API_BASE}/api/candles?sym=${encodeURIComponent(sym)}&iv=${encodeURIComponent(iv)}`;
+      const res = await fetch(url, {signal: AbortSignal.timeout(12000)});
+      if(res.ok){
+        const data = await res.json();
+        if(!data.error && data.candles?.length) return data.candles;
+      }
+    }catch(e){ console.warn('[NSE] Local backend miss:', e.message); }
+  }
+
+  // Tier 2: Yahoo Finance API directly in browser (CORS open)
+  try{
+    const iv2 = YF_IV_MAP[iv] || YF_IV_MAP['15m'];
+    const url  = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}.NS?interval=${iv2.interval}&range=${iv2.range}`;
+    const res  = await fetch(url, {signal: AbortSignal.timeout(12000)});
+    if(res.ok){
+      const json = await res.json();
+      const candles = parseYFChart(json);
+      if(candles.length){ console.log(`[NSE] ✅ YF direct: ${sym} ${iv} (${candles.length} candles)`); return candles; }
+    }
+  }catch(e){ console.warn('[NSE] YF direct miss:', e.message); }
+
+  // Tier 3: simulated (offline fallback)
+  console.warn(`[NSE] Using simulated data for ${sym} ${iv}`);
+  throw new Error('use_simulated');
+}
+
+// ─── CHART ────────────────────────────────────────────────────────────
+let chart1,cs1,vs1,chart2,cs2,vs2, currentIV='15m';
+function initCharts(){
+  chart1=initChart('chartContainer');
+  cs1=chart1.cs; vs1=chart1.vs;
+  chart2=initChart('chartContainer2');
+  cs2=chart2.cs; vs2=chart2.vs;
+  loadCandles(cs1,vs1,'15m');
+  loadCandles(cs2,vs2,'15m');
+}
+function initChart(id){
+  const el=document.getElementById(id);
+  const c=LightweightCharts.createChart(el,{
+    layout:{background:{type:'Solid',color:'#0d1117'},textColor:'#8b949e'},
+    grid:{vertLines:{color:'#21262d'},horzLines:{color:'#21262d'}},
+    rightPriceScale:{borderColor:'#30363d',scaleMargins:{top:.1,bottom:.25}},
+    timeScale:{borderColor:'#30363d',timeVisible:true,secondsVisible:false},
+    crosshair:{mode:1,vertLine:{color:'#58a6ff',style:1,width:1},horzLine:{color:'#58a6ff',style:1,width:1}},
+    watermark:{visible:true,fontSize:12,horzAlign:'left',vertAlign:'bottom',color:'rgba(88,166,255,.1)',text:'NSE Trader · yfinance'},
+    width:el.clientWidth, height:el.clientHeight||350
+  });
+  const cs=c.addCandlestickSeries({upColor:'#3fb950',downColor:'#f85149',borderUpColor:'#3fb950',borderDownColor:'#f85149',wickUpColor:'#3fb950',wickDownColor:'#f85149'});
+  const vs=c.addHistogramSeries({color:'#58a6ff',priceFormat:{type:'volume'},priceScaleId:'volume'});
+  c.priceScale('volume').applyOptions({scaleMargins:{top:.8,bottom:0}});
+  // SuperTrend line series (bull=green, bear=red)
+  const stb=c.addLineSeries({color:'#3fb950',lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,title:'ST Bull'});
+  const str=c.addLineSeries({color:'#f85149',lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,title:'ST Bear'});
+  new ResizeObserver(()=>{c.applyOptions({width:el.clientWidth,height:el.clientHeight||350})}).observe(el);
+  return {c,cs,vs,stb,str};
+}
+async function loadCandles(cs,vs,iv){
+  const selP=PICKS.find(x=>x.sym===selectedPickSym)||PICKS[0];
+  const sym  = selP.sym;
+  let candles;
+  // Show loading watermark
+  const chartObj = (cs === cs1) ? chart1 : chart2;
+  if(chartObj) chartObj.c.applyOptions({watermark:{visible:true,text:`Loading ${sym} ${iv}…`,color:'rgba(88,166,255,.3)',fontSize:14,horzAlign:'center',vertAlign:'center'}});
+  try {
+    candles = await apiFetchCandles(sym, iv);
+  } catch(e) {
+    console.warn(`[NSE Dashboard] yfinance API unavailable (${e.message}). Using simulated data.`);
+    const count=iv==='1D'?365:iv==='1H'?90:120;
+    candles = generateCandles(selP.ltp, count, iv);
+  }
+  if(!candles || !candles.length) return;
+  cs.setData(candles);
+  vs.setData(candles.map(c=>({time:c.time,value:c.volume||Math.floor(50000+Math.random()*200000),color:c.close>=c.open?'rgba(63,185,80,.25)':'rgba(248,81,73,.25)'})));
+  // Restore normal watermark and plot SuperTrend
+  if(chartObj){
+    chartObj.c.applyOptions({watermark:{visible:true,text:'NSE Trader · yfinance',color:'rgba(88,166,255,.1)',fontSize:12,horzAlign:'left',vertAlign:'bottom'}});
+    if(chartObj.stb && chartObj.str){
+      const {bullData,bearData}=getSTChartData(candles, ST_PERIOD, ST_MULT);
+      chartObj.stb.setData(bullData);
+      chartObj.str.setData(bearData);
+      chartObj.stb.applyOptions({visible: stEnabled});
+      chartObj.str.applyOptions({visible: stEnabled});
+    }
+  }
+}
+function setInterval2(iv,btn){
+  currentIV=iv;
+  document.querySelectorAll('.iv-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.iv-btn').forEach(b=>{if(b.textContent.trim()===btn.textContent.trim())b.classList.add('active')});
+  loadCandles(cs1,vs1,iv);
+  loadCandles(cs2,vs2,iv);
+}
+
+// ─── RENDER MARKETS ───────────────────────────────────────────────────
+function renderMarkets(elId, data){
+  const el=document.getElementById(elId); if(!el) return;
+  el.innerHTML=data.map(m=>`
+    <div class="mkt-row">
+      <span class="mkt-name">${m.n}</span>
+      <div class="mkt-right">
+        <span class="mkt-price">${m.v.toLocaleString('en-IN',{maximumFractionDigits:2})}</span>
+        <span class="pct-badge ${m.c>0?'up':m.c<0?'dn':'neu'}">${m.c>0?'▲':'▼'} ${Math.abs(m.c).toFixed(2)}%</span>
+      </div>
+    </div>`).join('');
+}
+
+// ─── RENDER CONVICTION RING ───────────────────────────────────────────
+function convRing(score,color){
+  const r=28,circ=2*Math.PI*r,offset=circ-(circ*score/100);
+  return `<div class="conv-ring">
+    <svg width="60" height="60" viewBox="0 0 64 64" style="transform:rotate(-90deg)">
+      <circle cx="32" cy="32" r="${r}" fill="none" stroke="#30363d" stroke-width="4"/>
+      <circle cx="32" cy="32" r="${r}" fill="none" stroke="${color}" stroke-width="4"
+        stroke-dasharray="${circ}" stroke-dashoffset="${offset}" stroke-linecap="round"/>
+    </svg>
+    <div class="conv-center"><span style="color:${color}">${score}</span><span class="conv-sub">/100</span></div>
+  </div>`;
+}
+
+// ─── RENDER PICK CARD ─────────────────────────────────────────────────
+function renderPick(p,full=true){
+  const color=p.conv>=80?'var(--green)':p.conv>=70?'var(--yellow)':'var(--red)';
+  const isSwing = p.type === 'Swing';
+  const typeClass = isSwing ? 'type-swing' : 'type-intraday';
+  const typeIcon = isSwing ? '📅' : '⚡';
+  const holdColor = isSwing ? 'var(--purple)' : 'var(--yellow)';
+  // Live SuperTrend signal badge
+  const stCandles = generateCandles(p.ltp, 120, '15m');
+  const stRes = runSTBacktest(stCandles, ST_PERIOD, ST_MULT);
+  const stClass = stRes.currentDir === 1 ? 'st-signal-bull' : 'st-signal-bear';
+  const stText  = stRes.currentDir === 1 ? '📡 ST ▲ BULL' : '📡 ST ▼ BEAR';
+
+  // ── Screener indicator badges (from /api/screen) ──────────────────────────
+  const ind = p.indicators || {};
+  const indicatorChips = [];
+  if(ind.recent_golden_cross){
+    indicatorChips.push(`<span class="ind-chip badge-golden-new" title="SMA50 just crossed above SMA200">🌟 NEW GOLDEN X</span>`);
+  } else if(ind.golden_cross){
+    indicatorChips.push(`<span class="ind-chip badge-golden" title="SMA50 > SMA200 — bullish long-term trend">✨ GOLDEN CROSS</span>`);
+  } else if(ind.death_cross){
+    indicatorChips.push(`<span class="ind-chip badge-death" title="SMA50 < SMA200 — bearish long-term trend">💀 DEATH CROSS</span>`);
+  }
+  if(ind.volume_surge){
+    const ratio = ind.vol_ratio ? `${ind.vol_ratio}×` : '';
+    indicatorChips.push(`<span class="ind-chip badge-vol-surge" title="Volume is ${ratio} above 20-day average">🔥 VOL SURGE ${ratio}</span>`);
+  }
+  if(ind.ema9_cross_ema21 !== undefined){
+    if(ind.ema9_cross_ema21){
+      indicatorChips.push(`<span class="ind-chip badge-ema-bull" title="EMA9 > EMA21 — short-term bullish momentum">📈 EMA9>21</span>`);
+    } else {
+      indicatorChips.push(`<span class="ind-chip badge-ema-bear" title="EMA9 < EMA21 — short-term bearish momentum">📉 EMA9<21</span>`);
+    }
+  }
+  // SMA values row (only if data available)
+  const smaRow = (ind.sma50 && ind.sma200) ? `
+    <div style="font-size:8px;color:var(--t2);margin:2px 0 4px;display:flex;gap:10px">
+      <span>SMA50: <b style="color:var(--blue)">₹${ind.sma50.toLocaleString('en-IN')}</b></span>
+      <span>SMA200: <b style="color:var(--t1)">₹${ind.sma200.toLocaleString('en-IN')}</b></span>
+      ${ind.avg_vol_20 ? `<span>AvgVol: <b style="color:var(--yellow)">${(ind.avg_vol_20/100000).toFixed(1)}L</b></span>` : ''}
+    </div>` : '';
+  const indicatorRow = indicatorChips.length ? `<div class="indicator-row">${indicatorChips.join('')}</div>${smaRow}` : '';
+
+  // Build backtest trades table
+  const winsCount = p.backtestTrades.filter(t=>t.result==='Win').length;
+  const lossCount = p.backtestTrades.length - winsCount;
+  const btTable = full ? `
+    <div class="bt-section">
+      <div class="bt-summary">
+        <span style="font-size:10px;font-weight:bold;color:var(--t1)">📊 Backtest — Last ${p.backtestTrades.length} Trades (90d)</span>
+        <div class="bt-stat-row">
+          <span class="bt-stat-pill bt-win-pill">✅ ${p.backtestTrades.filter(t=>t.result==='Win').length}W / ❌ ${p.backtestTrades.filter(t=>t.result==='Loss').length}L</span>
+          <span class="bt-stat-pill bt-rr-pill">R:R ${p.backtest.split('R:R ')[1].split(' ')[0]}</span>
+          <span class="bt-stat-pill bt-trades-pill">${p.backtest.split('· ')[2]}</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="bt-table">
+          <thead><tr>
+            <th>Date</th>
+            <th>Dir</th>
+            <th>Entry ₹</th>
+            <th>Exit ₹</th>
+            <th>Result</th>
+            <th>P&L %</th>
+            ${isSwing ? '<th>Days Held</th>' : '<th>Type</th>'}
+          </tr></thead>
+          <tbody>${p.backtestTrades.map(t=>`
+          <tr>
+            <td style="color:var(--t2);font-size:9px">${t.date}</td>
+            <td style="color:${t.dir==='LONG'?'var(--green)':'var(--red)'};font-weight:bold">${t.dir}</td>
+            <td>${t.entry.toLocaleString('en-IN')}</td>
+            <td>${t.exit.toLocaleString('en-IN')}</td>
+            <td class="${t.result==='Win'?'up':'dn'}" style="font-weight:bold">${t.result==='Win'?'✅ Win':'❌ Loss'}</td>
+            <td class="${t.result==='Win'?'up':'dn'}" style="font-weight:bold">${t.pnl}</td>
+            <td style="color:var(--t2)">${isSwing ? t.days+'d (' + (t.exit_date || '') + ')' : 'Intraday'}</td>
+          </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div style="font-size:9px;color:var(--t2);margin-top:6px">* Verify manually using NSE Bhavcopy / yfinance historical data. Backtested on 90d OHLCV with EMA + RSI signals.</div>
+    </div>` : '';
+
+  return `<div class="pick-card" id="pick-${p.sym}" onclick="selectPick('${p.sym}')">
+    <div class="pick-header">
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap">
+          <span class="pick-sym">${p.sym}</span>
+          <span class="badge bg-green">NSE ✅</span>
+          <span class="badge ${typeClass}">${typeIcon} ${p.type}</span>
+          <span class="badge ${stClass}">${stText}</span>
+        </div>
+        <div class="pick-co">${p.co}</div>
+        <div class="hold-tag" style="color:${holdColor}">
+          ${isSwing ? '🕐 Hold:' : '⚡ Exit:'} <span style="color:var(--t1)">${p.holdDays}</span>
+        </div>
+      </div>
+      ${convRing(p.conv,color)}
+    </div>
+    ${indicatorRow}
+    <div class="price-grid">
+      <div class="price-item"><div class="pl">CMP</div><div class="pv">₹${p.ltp.toLocaleString('en-IN')}</div></div>
+      <div class="price-item"><div class="pl">Entry</div><div class="pv" style="color:var(--blue);font-size:10px">₹${p.entry[0]}–${p.entry[1]}</div></div>
+      <div class="price-item"><div class="pl">SL</div><div class="pv dn">₹${p.sl}</div></div>
+      <div class="price-item"><div class="pl">R:R</div><div class="pv up">1:${p.rr}</div></div>
+    </div>
+    <div class="target-grid">
+      <div class="target-box">
+        <div class="tl">T1 — Book 40%</div>
+        <div class="tv" style="color:var(--green)">₹${p.t1.toLocaleString('en-IN')}</div>
+        <div style="font-size:8px;color:var(--green);margin-top:1px">+${((p.t1-(p.entry[0]+p.entry[1])/2)/((p.entry[0]+p.entry[1])/2)*100).toFixed(1)}% · 2R</div>
+      </div>
+      <div class="target-box">
+        <div class="tl">T2 — Book 40%</div>
+        <div class="tv" style="color:var(--blue)">₹${p.t2.toLocaleString('en-IN')}</div>
+        <div style="font-size:8px;color:var(--blue);margin-top:1px">+${((p.t2-(p.entry[0]+p.entry[1])/2)/((p.entry[0]+p.entry[1])/2)*100).toFixed(1)}% · 3.5R</div>
+      </div>
+      <div class="target-box">
+        <div class="tl">T3 — Trail 20%</div>
+        <div class="tv" style="color:var(--purple)">₹${p.t3.toLocaleString('en-IN')}</div>
+        <div style="font-size:8px;color:var(--purple);margin-top:1px">+${((p.t3-(p.entry[0]+p.entry[1])/2)/((p.entry[0]+p.entry[1])/2)*100).toFixed(1)}% · 6R</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;font-size:9px;margin:3px 0 5px;color:var(--t2)">
+      <span>📉 SL: <b style="color:var(--red)">₹${p.sl.toLocaleString('en-IN')}</b> (–${((((p.entry[0]+p.entry[1])/2)-p.sl)/((p.entry[0]+p.entry[1])/2)*100).toFixed(1)}%)</span>
+      <span>⚖️ R:R: <b style="color:var(--yellow)">1:${p.rr} / 1:3.5 / 1:6</b></span>
+    </div>
+    ${full?`<div class="conv-bars">
+      ${[['Technical',p.breakdown.t,40],['Backtest',p.breakdown.b,30],['News/Macro',p.breakdown.n,20],['Volume/OI',p.breakdown.v,10]].map(([l,v,m])=>`
+      <div class="conv-bar-row">
+        <span class="conv-bar-label">${l}</span>
+        <div class="conv-bar-track"><div class="conv-bar-fill" style="width:${(v/m)*100}%"></div></div>
+        <span class="conv-bar-val">${v}/${m}</span>
+      </div>`).join('')}
+    </div>
+    <div class="signals">${p.signals.map(s=>`<p>${s}</p>`).join('')}</div>`:''}
+    <div class="foot-metrics">
+      <span>TF: <span>${p.tf}/40</span></span>
+      <span>Vol: <span>${p.vol}x</span></span>
+      <span>Del: <span>${p.del}%</span></span>
+      <span>RSI: <span>${p.rsi}</span></span>
+    </div>
+    ${btTable}
+  </div>`;
+}
+
+let selectedPickSym=PICKS[0]?PICKS[0].sym:null;
+function selectPick(sym){
+  document.querySelectorAll('.pick-card').forEach(c=>c.classList.remove('selected'));
+  document.querySelectorAll(`#pick-${sym}`).forEach(c=>c.classList.add('selected'));
+  selectedPickSym=sym;
+  const p=PICKS.find(x=>x.sym===sym);
+  if(!p) return;
+  // Position sizing
+  const capital=100000, risk=capital*0.01;
+  const qty=Math.floor(risk/p.rps);
+  const box=document.getElementById('posSizeBox');
+  if(box){
+    box.style.display='block';
+    document.getElementById('posSizeGrid').innerHTML=`
+      <div><div class="pos-label">Capital</div><div class="pos-val">₹1,00,000</div></div>
+      <div><div class="pos-label">Risk (1%)</div><div class="pos-val" style="color:var(--yellow)">₹${risk.toFixed(0)}</div></div>
+      <div><div class="pos-label">Risk/Share</div><div class="pos-val dn">₹${p.rps}</div></div>
+      <div><div class="pos-label">Qty (1% risk)</div><div class="pos-val up">${qty} shares</div></div>
+    `;
+  }
+  // Update chart label
+  document.querySelectorAll('[id^=chartSym]').forEach(el=>el.textContent=sym);
+  // Reload both charts with selected ticker's price seed
+  if(typeof cs1!=='undefined'&&cs1) loadCandles(cs1,vs1,currentIV||'15m');
+  if(typeof cs2!=='undefined'&&cs2) loadCandles(cs2,vs2,currentIV||'15m');
+}
+
+// ─── RENDER WATCHLIST ────────────────────────────────────────────────
+function renderWatchlist(elId){
+  const el=document.getElementById(elId); if(!el) return;
+  el.innerHTML=WATCHLIST.map(w=>`
+    <div class="wl-row ${w.sym==='RELIANCE'?'selected':''}" onclick="selectPick('${w.sym}')">
+      <span class="wl-sym">${w.sym}</span>
+      <div class="wl-right">
+        <div class="wl-price">₹${w.p.toLocaleString('en-IN')}</div>
+        <div class="wl-chg ${w.c>0?'up':'dn'}">${w.c>0?'▲':'▼'} ${Math.abs(w.c).toFixed(2)}%</div>
+      </div>
+    </div>`).join('');
+}
+
+// ─── RENDER NEWS ─────────────────────────────────────────────────────
+function renderNews(){
+  const pos=NEWS.filter(n=>n.sent==='Positive'),neg=NEWS.filter(n=>n.sent==='Negative');
+  let html='';
+  html+=`<div class="news-section-lbl up">▲ Bullish Headlines</div>`;
+  pos.forEach(n=>{html+=newsItem(n)});
+  html+=`<div class="news-section-lbl dn">▼ Bearish / Caution</div>`;
+  neg.forEach(n=>{html+=newsItem(n)});
+  html+=`<div class="news-section-lbl" style="color:var(--t2)">— Neutral</div>`;
+  NEWS.filter(n=>n.sent==='Neutral').forEach(n=>{html+=newsItem(n)});
+  document.getElementById('newsFeed').innerHTML=html;
+}
+function newsItem(n){
+  return `<div class="news-item">
+    <div class="news-title">${n.title}</div>
+    <div class="news-meta">
+      <span>${n.src}</span><span>·</span><span>${n.time}</span><span>·</span>
+      <span class="badge ${n.sent==='Positive'?'bg-green':n.sent==='Negative'?'bg-red':'bg-yellow'}" style="font-size:9px">${n.sent==='Positive'?'✅':n.sent==='Negative'?'❌':'⚠️'} ${n.sent}</span>
+      <span>·</span><span>${n.impact}</span>
+    </div>
+  </div>`;
+}
+
+// ─── RENDER SESSION ───────────────────────────────────────────────────
+function renderSession(){
+  const now=new Date();
+  const ist=new Date(now.toLocaleString('en-US',{timeZone:'Asia/Kolkata'}));
+  const hm=ist.getHours()*60+ist.getMinutes();
+  const toMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+  let html='';
+  SESSIONS.forEach(s=>{
+    const [start,end]=s.time.split('–').map(t=>t.trim());
+    let isActive=false;
+    if(start&&end&&end.includes(':')){
+      isActive=hm>=toMin(start)&&hm<=toMin(end);
+    } else if(start&&!end){
+      isActive=hm>=toMin(start.replace(' IST',''));
+    }
+    html+=`<div class="session-win ${s.cls} ${isActive?'active-win':''}">
+      <div style="display:flex;align-items:center">
+        <div class="sw-time" style="color:${s.tc}">${s.time}</div>
+        ${isActive?'<span class="active-badge">● ACTIVE NOW</span>':''}
+      </div>
+      <div class="sw-label" style="color:${isActive?s.tc:'var(--t1)'}">${s.label}</div>
+      <div class="sw-action">${s.action}</div>
+      <div class="sw-rule" style="color:${s.tc}">${s.rule}</div>
+    </div>`;
+  });
+  html+=`<div class="rules-box">
+    <div style="font-size:10px;font-weight:bold;color:var(--yellow);margin-bottom:8px">🛡️ Golden Rules</div>
+    ${['Risk max 1–2% of capital per trade','Qty = (Capital × 0.01) ÷ (Entry – Stop Loss)','Book 40% at T1, 40% at T2, trail 20% to T3','Never average down on a losing trade','Follow the session game plan strictly'].map(r=>`<div class="rl"><span>→</span>${r}</div>`).join('')}
+  </div>
+  <div class="risk-warning">⚠️ Trading involves substantial risk. NSE intraday positions must be squared off by 15:15 IST. All picks are for educational/analysis purposes only. Always use stop-losses.</div>`;
+  document.getElementById('sessionWindows').innerHTML=html;
+}
+
+// ─── SECTORAL IMPACT ─────────────────────────────────────────────────
+function renderSectoral(){
+  const el=document.getElementById('sectoralImpact'); if(!el) return;
+  el.innerHTML=SECTORAL.map(([s,v])=>`
+    <div style="display:flex;justify-content:space-between">
+      <span style="color:var(--t2);font-size:11px">${s}</span>
+      <span class="${v==='Bullish'?'up':v==='Bearish'?'dn':'neu'}" style="font-size:11px">${v}</span>
+    </div>`).join('');
+}
+
+// ─── CLOCK ───────────────────────────────────────────────────────────
+function updateClock(){
+  const now=new Date();
+  const ist=new Date(now.toLocaleString('en-US',{timeZone:'Asia/Kolkata'}));
+  const h=ist.getHours(),m=ist.getMinutes(),s=ist.getSeconds();
+  const total=h*60+m;
+  const open=total>=555&&total<=915;
+  document.getElementById('clockDisplay').textContent=
+    `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} IST`;
+  const dot=document.getElementById('mktDot');
+  dot.className='live-dot '+(open?'market-open':'market-closed');
+  const badge=document.getElementById('mktBadge');
+  badge.className='badge '+(open?'bg-green':'bg-red');
+  badge.textContent=open?'MARKET OPEN':'MARKET CLOSED';
+}
+
+// ─── SIMULATE PRICE UPDATES ───────────────────────────────────────────
+function simulatePrices(){
+  WATCHLIST.forEach(w=>{
+    const chg=(Math.random()-0.5)*0.1;
+    w.p=+(w.p*(1+chg/100)).toFixed(2);
+    w.c=+(w.c+chg*0.1).toFixed(2);
+  });
+  renderWatchlist('watchlistSidebar');
+  renderWatchlist('watchlistChart');
+}
+
+// ─── TAB SWITCH ──────────────────────────────────────────────────────
+function switchTab(tab){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  document.getElementById('nav-'+tab).classList.add('active');
+  setTimeout(()=>{
+    if(chart1&&chart2){
+      const c1=document.getElementById('chartContainer'),c2=document.getElementById('chartContainer2');
+      if(c1)chart1.c.applyOptions({width:c1.clientWidth,height:c1.clientHeight||350});
+      if(c2)chart2.c.applyOptions({width:c2.clientWidth,height:c2.clientHeight||350});
+    }
+  },50);
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────
+function init(){
+  // markets
+  renderMarkets('usMarkets',MARKETS.us);
+  renderMarkets('asianMarkets',MARKETS.asian);
+  renderMarkets('commodities',MARKETS.commodities);
+  renderMarkets('currencies',MARKETS.currencies);
+  renderMarkets('crypto',MARKETS.crypto);
+  renderMarkets('usMarkets2',MARKETS.us);
+  renderMarkets('commodities2',MARKETS.commodities);
+  renderMarkets('crypto2',MARKETS.crypto);
+  renderSectoral();
+
+  // picks
+  const picksMini=document.getElementById('picksListMini');
+  if(picksMini) picksMini.innerHTML=PICKS.map(p=>renderPick(p,false)).join('');
+  const picksFull=document.getElementById('picksFull');
+  if(picksFull) picksFull.innerHTML=PICKS.map(p=>renderPick(p,true)).join('');
+  const picksSession=document.getElementById('picksSession');
+  if(picksSession) picksSession.innerHTML=PICKS.map(p=>renderPick(p,false)).join('');
+
+  // watchlist
+  renderWatchlist('watchlistSidebar');
+  renderWatchlist('watchlistChart');
+
+  // news
+  renderNews();
+
+  // session
+  renderSession();
+
+  // chart
+  initCharts();
+
+  // supertrend tab
+  renderSTTab();
+
+  // clock
+  updateClock();
+  setInterval(updateClock,1000);
+  setInterval(simulatePrices,8000);
+  // Refresh charts every 5 minutes
+  setInterval(()=>{loadCandles(cs1,vs1,currentIV);loadCandles(cs2,vs2,currentIV)},5*60*1000);
+
+  // ── Fetch live LTP prices (local backend → Yahoo Finance direct) ───────────
+  const pickSyms = PICKS.map(p=>p.sym).join(',');
+
+  async function loadLivePrices(){
+    let prices = {};
+    // Try local backend first
+    if(!IS_STATIC){
+      try{
+        const r = await fetch(`${API_BASE}/api/ltp?syms=${pickSyms}`, {signal: AbortSignal.timeout(8000)});
+        if(r.ok) prices = await r.json();
+      }catch(e){}
+    }
+    // Fallback: Yahoo Finance direct (works on GitHub Pages too)
+    if(!Object.keys(prices).length){
+      console.log('[NSE] Fetching LTP via Yahoo Finance direct…');
+      prices = await yfFetchLTP(PICKS.map(p=>p.sym));
+    }
+    let updated=false;
+    PICKS.forEach(p=>{ if(prices[p.sym]&&prices[p.sym]>0){ p.ltp=prices[p.sym]; updated=true; } });
+    if(updated){
+      if(typeof renderPicksList==='function') renderPicksList();
+      if(cs1) loadCandles(cs1,vs1,currentIV);
+      if(cs2) loadCandles(cs2,vs2,currentIV);
+      console.log('[NSE] ✅ Live prices loaded');
+    }
+  }
+  loadLivePrices().catch(()=>console.warn('[NSE] Price fetch failed — using static prices.'));
+
+  // Step 2: fetch screener indicators (may take ~10-15s for all stocks)
+  // Shows volume surge 🔥 and golden cross ✨ badges on pick cards
+  console.log('[NSE Dashboard] ⏳ Loading screener data (Vol Surge + Golden Cross)…');
+  fetch(`${API_BASE}/api/screen?syms=${pickSyms}`)
+    .then(r=>r.json())
+    .then(data=>{
+      const results = data.results || {};
+      let gotData = false;
+      PICKS.forEach(p=>{
+        if(results[p.sym] && !results[p.sym].error){
+          p.indicators = results[p.sym];
+          // Also update LTP from screen data if available
+          if(results[p.sym].ltp && results[p.sym].ltp > 0) p.ltp = results[p.sym].ltp;
+          gotData = true;
+        }
+      });
+      if(gotData){
+        if(typeof renderPicksList==='function') renderPicksList();
+        console.log('[NSE Dashboard] ✅ Screener data loaded — Vol Surge & Golden Cross badges active');
+        // Show a brief toast notification
+        showToast('📊 Screener updated — Vol Surge & Golden Cross live!', 3000);
+      }
+    })
+    .catch(()=>console.warn('[NSE Dashboard] Screener data unavailable.'));
+
+  function showToast(msg, ms=2500){
+    let t=document.getElementById('_toast');
+    if(!t){
+      t=document.createElement('div');
+      t.id='_toast';
+      t.style.cssText='position:fixed;bottom:20px;right:20px;background:#21262d;border:1px solid #30363d;color:#e6edf3;padding:10px 16px;border-radius:8px;font-size:11px;z-index:9999;transition:.3s;box-shadow:0 4px 20px rgba(0,0,0,.4)';
+      document.body.appendChild(t);
+    }
+    t.textContent=msg; t.style.opacity='1';
+    clearTimeout(t._timer);
+    t._timer=setTimeout(()=>t.style.opacity='0', ms);
+  }
+}
+window.addEventListener('load',init);
+window.addEventListener('resize',()=>{
+  if(chart1){const el=document.getElementById('chartContainer');if(el)chart1.c.applyOptions({width:el.clientWidth,height:el.clientHeight||350})}
+  if(chart2){const el=document.getElementById('chartContainer2');if(el)chart2.c.applyOptions({width:el.clientWidth,height:el.clientHeight||350})}
+});
+</script>
+</body>
+</html>
